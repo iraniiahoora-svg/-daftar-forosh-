@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتر فروش روزانه</title>
+<style>
+:root{--bg:#e9e4dc;--paper:#fbfaf7;--ink:#2b2b2b;--line:#cfc8bb;--accent:#8a6a4a;--soft:0 6px 18px rgba(60,40,20,.18);--head:#f1ece3}
+:root[data-theme=dark]{--bg:#16181d;--paper:#22262d;--ink:#e8e6e1;--line:#3a404a;--accent:#d2a679;--soft:0 6px 18px rgba(0,0,0,.5);--head:#2b3039}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Tahoma,Vazirmatn,sans-serif;overflow:hidden}
+.screen{display:none;height:100%;flex-direction:column;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+.screen.on{display:flex}
+.top{display:flex;align-items:center;justify-content:space-between;padding:10px 4px}
+.btn{border:0;background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:14px;box-shadow:var(--soft);font:inherit;cursor:pointer}
+.btn:active{transform:scale(.97)}
+.sun{width:44px;height:44px;padding:0;font-size:22px;border-radius:50%}
+#menu{justify-content:center;align-items:center;gap:18px}
+#menu h1{margin:0 0 20px;font-size:28px;color:var(--accent)}
+#menu .btn{width:240px;font-size:18px;padding:16px}
+.book{flex:1;min-height:0;perspective:1400px;position:relative}
+.page{position:absolute;inset:0 0 4px;background:var(--paper);border-radius:18px;box-shadow:var(--soft);padding:10px;display:flex;flex-direction:column;transform-origin:left center;backface-visibility:hidden}
+.page.fn{animation:fn .45s ease}.page.fp{animation:fp .45s ease}
+@keyframes fn{from{transform:rotateY(-70deg);opacity:.2}to{transform:none;opacity:1}}
+@keyframes fp{from{transform:rotateY(70deg);opacity:.2}to{transform:none;opacity:1}}
+.ptitle{text-align:center;font-size:20px;font-weight:bold;color:var(--accent);margin:2px 0}
+.pdate{text-align:center;font-size:13px;margin-bottom:6px}
+.tw{flex:1;min-height:0;overflow:auto;border:1.5px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:560px;table-layout:fixed}
+th{background:var(--head);font-size:12px;padding:6px 2px;position:sticky;top:0;z-index:1;border-bottom:1.5px solid var(--line)}
+td{border:1px dotted var(--line);padding:0;height:34px}
+td input{width:100%;height:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:center;padding:2px;outline:0}
+td input:focus{background:rgba(138,106,74,.12)}
+td.tot{font-size:13px;text-align:center}
+.w1{width:36px}.w2{width:70px}.w3{width:130px}.w4{width:90px}.w5{width:48px}.w6{width:70px}.w7{width:86px}
+.sum{display:flex;gap:8px;margin-top:8px}
+.sum div{flex:1;background:var(--head);border-radius:12px;padding:8px;text-align:center;font-size:13px;box-shadow:inset 0 1px 4px rgba(0,0,0,.12)}
+.sum b{display:block;font-size:16px;color:var(--accent);margin-top:2px}
+.nav{display:flex;gap:8px;padding:8px 0}
+.nav .btn{flex:1;padding:10px 4px;font-size:14px}
+#arch .list{flex:1;overflow:auto;padding:4px}
+.card{background:var(--paper);border-radius:16px;box-shadow:var(--soft);padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;color:var(--accent)}
+.card .r{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
+.card details{margin-top:6px;font-size:13px}
+.empty{text-align:center;opacity:.6;margin-top:40px}
+</style>
+</head>
+<body>
+
+<section class="screen on" id="menu">
+  <button class="btn sun" onclick="toggleTheme()" style="position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px">☀️</button>
+  <h1>📒 دفتر فروش روزانه</h1>
+  <button class="btn" onclick="openBook()">دفتر امروز</button>
+  <button class="btn" onclick="openArch()">بایگانی ماهانه</button>
+</section>
+
+<section class="screen" id="book">
+  <div class="top">
+    <button class="btn" onclick="show('menu')">منوی اصلی</button>
+    <button class="btn sun" onclick="toggleTheme()">☀️</button>
+  </div>
+  <div class="book" id="bk"></div>
+  <div class="nav">
+    <button class="btn" onclick="go(1)">◀ روز بعد</button>
+    <button class="btn" onclick="goToday()">امروز</button>
+    <button class="btn" onclick="go(-1)">روز قبل ▶</button>
+  </div>
+</section>
+
+<section class="screen" id="arch">
+  <div class="top">
+    <button class="btn" onclick="show('menu')">برگشت به منوی اصلی</button>
+    <button class="btn sun" onclick="toggleTheme()">☀️</button>
+  </div>
+  <div class="list" id="alist"></div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const nf=n=>Math.round(n).toLocaleString('fa-IR');
+let db;
+try{db=JSON.parse(localStorage.getItem('dfs'))}catch(e){}
+db=db||{days:{},archive:{}};
+const save=()=>{try{localStorage.setItem('dfs',JSON.stringify(db))}catch(e){}};
+let off=0;
+
+/* تاریخ شمسی */
+const pf=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit'});
+function keyOf(d){const p={};pf.formatToParts(d).forEach(x=>p[x.type]=x.value);return p.year+'-'+p.month+'-'+p.day}
+const lf=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+function dayDate(o){const d=new Date();d.setHours(12);d.setDate(d.getDate()+o);return d}
+
+/* تم */
+function toggleTheme(){const r=document.documentElement;const t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;localStorage.setItem('theme',t)}
+document.documentElement.dataset.theme=localStorage.getItem('theme')||'light';
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+
+/* دفتر */
+function openBook(){off=0;show('book');render()}
+function goToday(){const dir=off>0?-1:1;off=0;render(dir)}
+function go(n){off+=n;render(n)}
+function getRows(k){if(!db.days[k])db.days[k]={rows:[]};const r=db.days[k].rows;while(r.length<15)r.push({p:'',d:'',c:'',q:'',f:''});return r}
+const num=v=>parseFloat(String(v).replace(/[^\d.\-]/g,''))||0;
+
+function render(dir){
+  const d=dayDate(off),k=keyOf(d),rows=getRows(k);
+  let h=`<div class="page ${dir>0?'fn':dir<0?'fp':''}"><div class="ptitle">دفتر فروش روزانه</div>
+  <div class="pdate">${lf.format(d)}</div><div class="tw"><table><thead><tr>
+  <th class="w1">ردیف</th><th class="w2">سود</th><th class="w3">شرح</th><th class="w4">نام مشتری</th><th class="w5">تعداد</th><th class="w6">فی</th><th class="w7">جمع کل</th></tr></thead><tbody>`;
+  rows.forEach((r,i)=>{
+    h+=`<tr><td style="text-align:center;font-size:12px">${(i+1).toLocaleString('fa-IR')}</td>
+    <td><input inputmode="decimal" value="${r.p}" oninput="ed('${k}',${i},'p',this.value)"></td>
+    <td><input value="${r.d}" oninput="ed('${k}',${i},'d',this.value)"></td>
+    <td><input value="${r.c}" oninput="ed('${k}',${i},'c',this.value)"></td>
+    <td><input inputmode="decimal" value="${r.q}" oninput="ed('${k}',${i},'q',this.value)"></td>
+    <td><input inputmode="decimal" value="${r.f}" oninput="ed('${k}',${i},'f',this.value)"></td>
+    <td class="tot" id="t${i}">${r.q&&r.f?nf(num(r.q)*num(r.f)):''}</td></tr>`});
+  h+=`</tbody></table></div>
+  <div class="sum"><div>جمع سود امروز<b id="sp">0</b></div><div>جمع فروش امروز<b id="ss">0</b></div></div></div>`;
+  $('bk').innerHTML=h;sums(k);
+  const el=$('bk');el.ontouchstart=e=>el._x=e.touches[0].clientX;
+  el.ontouchend=e=>{const dx=e.changedTouches[0].clientX-el._x;if(Math.abs(dx)>90&&!(document.activeElement&&document.activeElement.tagName==='INPUT'&&Math.abs(dx)<90))go(dx<0?1:-1)};
+}
+function ed(k,i,f,v){const r=getRows(k)[i];r[f]=v;if(f==='q'||f==='f'){const t=$('t'+i);t.textContent=r.q&&r.f?nf(num(r.q)*num(r.f)):''}save();sums(k)}
+function sums(k){let p=0,s=0;getRows(k).forEach(r=>{p+=num(r.p);s+=num(r.q)*num(r.f)});$('sp').textContent=nf(p);$('ss').textContent=nf(s)}
+
+/* بایگانی خودکار ماه‌های گذشته */
+function autoArchive(){
+  const cur=keyOf(new Date()).slice(0,7);
+  Object.keys(db.days).forEach(k=>{
+    const m=k.slice(0,7);if(m>=cur)return;
+    const rows=db.days[k].rows.filter(r=>r.p||r.d||r.c||r.q||r.f);
+    if(rows.length){
+      const a=db.archive[m]=db.archive[m]||{days:{}};a.days[k]=rows}
+    delete db.days[k]});
+  save()}
+const months=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+function openArch(){
+  autoArchive();show('arch');
+  const ks=Object.keys(db.archive).sort().reverse();
+  if(!ks.length){$('alist').innerHTML='<div class="empty">هنوز ماهی بایگانی نشده.<br>پایان هر ماه، فروش آن ماه اینجا ذخیره می‌شود.</div>';return}
+  $('alist').innerHTML=ks.map(m=>{
+    let p=0,s=0,det='';
+    Object.keys(db.archive[m].days).sort().forEach(d=>{let dp=0,ds=0;db.archive[m].days[d].forEach(r=>{dp+=num(r.p);ds+=num(r.q)*num(r.f)});p+=dp;s+=ds;
+      det+=`<div class="r"><span>${(+d.slice(8)).toLocaleString('fa-IR')} ${months[+m.slice(5)-1]}</span><span>سود ${nf(dp)} | فروش ${nf(ds)}</span></div>`});
+    return `<div class="card"><h3>${months[+m.slice(5)-1]} ${(+m.slice(0,4)).toLocaleString('fa-IR',{useGrouping:false})}</h3>
+    <div class="r"><span>جمع سود ماه</span><b>${nf(p)}</b></div><div class="r"><span>جمع فروش ماه</span><b>${nf(s)}</b></div>
+    <details><summary>جزئیات روزها</summary>${det}</details></div>`}).join('')}
+autoArchive();
+</script>
+</body>
+</html>
